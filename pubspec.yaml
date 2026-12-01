@@ -1,0 +1,26 @@
+name: unai
+description: "Learn to read, change, and rebuild code from your own projects."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  archive: ^4.7.1
+  crypto: ^3.0.6
+  file_selector: ^1.1.0
+  http: ^1.5.0
+  path: ^1.9.1
+  path_provider: ^2.1.5
+  material_ui: ^1.1.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
