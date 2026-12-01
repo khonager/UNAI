@@ -32,11 +32,13 @@ For a Linux desktop build, use `flutter build linux`. For Windows, use `flutter 
 
 ## Install or update with Core on Android
 
-In Core, open **UNAI**, choose the **Development** release, and install the universal APK. For a private repository, connect an account or token with read access to that repository in Core. Enable automatic updates for the development channel if desired. Core checks on refresh and Android asks for installation confirmation.
+In Core, open **UNAI**, choose the **Development** release, and install the universal APK. Enable automatic updates for the development channel if desired. Core checks on refresh and Android asks for installation confirmation.
 
 The Android development signing alias is `unai-dev`. Keep the same keystore for every update. To build locally, set `UNAI_DEV_KEYSTORE` to the absolute path of the PKCS12 keystore and `UNAI_DEV_KEY_PASSWORD` to its password, then run `scripts/build-core-apk.sh`. The output is under `build/core/`.
 
-For each update, increase the build number in `pubspec.yaml` and push the source to `main`. For example, `0.1.0+2` uses tag `v0.1.0-dev.2`, Android version code 2, and version name `0.1.0-dev.2`. Keep earlier releases available so Core can compare versions.
+`main` is the default branch. Use `unstable` for ongoing development and Core prereleases. Use `stable` to identify the tested baseline for stable releases.
+
+For each development update, increase the build number in `pubspec.yaml` and push the source to `unstable`. For example, `0.1.0+2` uses tag `v0.1.0-dev.2`, Android version code 2, and version name `0.1.0-dev.2`. Keep earlier releases available so Core can compare versions.
 
 - **Local signing.** Run `scripts/build-core-apk.sh` with the original keystore, then publish the verified APK as a prerelease on the matching source commit. For the example above, run `gh release create v0.1.0-dev.2 build/core/UNAI-0.1.0-dev.2-universal.apk --repo khonager/UNAI --target "$(git rev-parse HEAD)" --title "UNAI 0.1.0-dev.2" --generate-notes --prerelease --latest=false`.
 - **GitHub Actions signing.** Configure repository secrets `UNAI_DEV_KEYSTORE_BASE64` and `UNAI_DEV_KEY_PASSWORD`, then enable the repository variable `UNAI_CI_SIGNING=true`. Push a matching annotated tag. The workflow tests, signs, verifies the original signing certificate, and publishes the APK to that development release.
