@@ -1,4 +1,4 @@
-package com.example.unai
+package de.khonager.unai
 
 import io.flutter.embedding.android.FlutterActivity
 

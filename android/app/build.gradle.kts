@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.example.unai"
+    namespace = "de.khonager.unai"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -15,8 +15,7 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.unai"
+        applicationId = "de.khonager.unai.dev"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
@@ -29,11 +28,20 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        create("developmentRelease") {
+            val keystore = providers.environmentVariable("UNAI_DEV_KEYSTORE")
+            // An unconfigured release must fail Android's signing validation.
+            storeFile = file(keystore.orElse("unconfigured-development-key.p12").get())
+            storePassword = providers.environmentVariable("UNAI_DEV_KEY_PASSWORD").orNull
+            keyAlias = "unai-dev"
+            keyPassword = storePassword
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("developmentRelease")
         }
     }
 }

@@ -28,7 +28,15 @@ flutter devices
 flutter run -d <device-id>
 ```
 
-For a Linux desktop build, use `flutter build linux`. For Windows, use `flutter build windows` on Windows. The Android and iOS runners use the standard Flutter mobile build commands, `flutter build apk` and `flutter build ios`. iOS builds require macOS and Xcode. The application identifiers are development placeholders.
+For a Linux desktop build, use `flutter build linux`. For Windows, use `flutter build windows` on Windows. For local Android development, use `flutter run` or `flutter build apk --debug`. The signed Core build is described below. Use `flutter build ios` for iOS. iOS builds require macOS and Xcode. Android development releases use the permanent package ID `de.khonager.unai.dev`.
+
+## Install or update with Core on Android
+
+In Core, open **UNAI**, choose the **Development** release, and install the universal APK. For a private repository, connect an account or token with read access to that repository in Core. Enable automatic updates for the development channel if desired. Core checks on refresh and Android asks for installation confirmation.
+
+The Android development signing alias is `unai-dev`. Keep the same keystore for every update. To build locally, set `UNAI_DEV_KEYSTORE` to the absolute path of the PKCS12 keystore and `UNAI_DEV_KEY_PASSWORD` to its password, then run `scripts/build-core-apk.sh`. The output is under `build/core/`.
+
+To publish subsequent builds, configure the GitHub Actions secrets `UNAI_DEV_KEYSTORE_BASE64` and `UNAI_DEV_KEY_PASSWORD`. Increase the build number in `pubspec.yaml` for every release, even when changing the version name. Push the matching annotated tag. For example, `0.1.0+2` uses `v0.1.0-dev.2`, Android version code 2, and version name `0.1.0-dev.2`. The workflow tests, signs and publishes a retained GitHub prerelease for Core.
 
 ## Project structure
 
