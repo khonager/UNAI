@@ -36,7 +36,10 @@ In Core, open **UNAI**, choose the **Development** release, and install the univ
 
 The Android development signing alias is `unai-dev`. Keep the same keystore for every update. To build locally, set `UNAI_DEV_KEYSTORE` to the absolute path of the PKCS12 keystore and `UNAI_DEV_KEY_PASSWORD` to its password, then run `scripts/build-core-apk.sh`. The output is under `build/core/`.
 
-To publish subsequent builds, configure the GitHub Actions secrets `UNAI_DEV_KEYSTORE_BASE64` and `UNAI_DEV_KEY_PASSWORD`. Increase the build number in `pubspec.yaml` for every release, even when changing the version name. Push the matching annotated tag. For example, `0.1.0+2` uses `v0.1.0-dev.2`, Android version code 2, and version name `0.1.0-dev.2`. The workflow tests, signs and publishes a retained GitHub prerelease for Core.
+For each update, increase the build number in `pubspec.yaml` and push the source to `main`. For example, `0.1.0+2` uses tag `v0.1.0-dev.2`, Android version code 2, and version name `0.1.0-dev.2`. Keep earlier releases available so Core can compare versions.
+
+- **Local signing.** Run `scripts/build-core-apk.sh` with the original keystore, then publish the verified APK as a prerelease on the matching source commit. For the example above, run `gh release create v0.1.0-dev.2 build/core/UNAI-0.1.0-dev.2-universal.apk --repo khonager/UNAI --target "$(git rev-parse HEAD)" --title "UNAI 0.1.0-dev.2" --generate-notes --prerelease --latest=false`.
+- **GitHub Actions signing.** Configure repository secrets `UNAI_DEV_KEYSTORE_BASE64` and `UNAI_DEV_KEY_PASSWORD`, then enable the repository variable `UNAI_CI_SIGNING=true`. Push a matching annotated tag. The workflow tests, signs, verifies the original signing certificate, and publishes the APK to that development release.
 
 ## Project structure
 

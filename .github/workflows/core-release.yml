@@ -6,6 +6,8 @@ permissions:
   contents: read
 jobs:
   build:
+    # Maintainers can also sign locally and attach the APK directly to a release.
+    if: vars.UNAI_CI_SIGNING == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
