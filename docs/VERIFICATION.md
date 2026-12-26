@@ -1,4 +1,23 @@
-# Dart essentials verification
+# UNAI verification
+
+## Read unfamiliar code · source checkpoint
+
+This practice path was added after the 0.3.0-preview.3 APK. No new Android or desktop binary was built. The course and project storage formats are unchanged.
+
+- `flutter analyze --no-pub` passed. All 15 case and link tests passed under the Dart VM. The temporary copies used `package:test/test.dart` in place of the Flutter test import, with the same assertions and project dependencies.
+- A separate Dart check used temporary files to load the three maps, save a two-file synthetic ZIP, mark a project lesson complete and reload a mastered Dart lesson. The expected link survived reload and both saved files stayed byte-for-byte identical after reading.
+- The shared host ran out of memory compiling the Flutter test listener. The new app-entry and map widget tests have **not run**. No screenshots or physical-device checks are available for this path. The earlier 0.3 results below cover the course before this change.
+
+Run these tests on a host with Flutter 3.50.1 and sufficient free memory.
+
+```sh
+flutter test --no-pub -j 1 test/reading_cases_test.dart test/reading_links_test.dart
+flutter test --no-pub -j 1 test/project_map_test.dart test/reading_entry_test.dart
+```
+
+For a manual check, open **Projects → Read unfamiliar code → Poster checkout**. Trace the checkout link, try an incorrect answer, return to the map and finish the three checks. Confirm that **Open source** appears only after success and that following the import shows the delivery charge. Reopen a local sample with a relative import, recall its target and check that the existing lesson progress is unchanged. Check a sample without links too. It should open the ordinary project map.
+
+## Dart essentials 0.3 verification
 
 The 0.3.0+3 course targets Flutter 3.50.1 and Dart 3.14.0. The 0.2 milestones and existing project library keep their original paths and IDs.
 

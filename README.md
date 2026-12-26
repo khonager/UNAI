@@ -35,6 +35,18 @@ UNAI parses the answer and checks the supported operations offline. It never com
 
 UNAI reads 0.2 checkpoints from `dart-progress-v1.json` in application support. On the first change, the same file upgrades to version 2 with lesson IDs, milestones and review schedules. A previously mastered skill stays mastered and is ready for review. A rebuild in progress still opens at the blank editor. Draft answers disappear when you leave. Your project library and its progress remain separate in `unai-library-v1.json`. Keep a copy before downgrading because 0.2 cannot read version 2.
 
+## Read unfamiliar code
+
+Choose **Projects → Read unfamiliar code** in the latest source checkout. Each practice project starts with a map of three Dart files. Follow the arrows from the entry point to see which file owns each decision. Check your prediction and your proposed change before you open the source.
+
+- **Poster checkout** traces a delivery charge and adds a pickup option.
+- **Stock alert** follows a total through two helpers to explain a missed warning.
+- **Bike rental** tests how a change to the billing interval affects short rides.
+
+The three checks in each example have fixed answers and explanations. You can return to the map after a miss. After the last check, choose **Open source** to compare the files. The checkmarks last until you leave this practice area. Practice leaves Dart mastery and project completions unchanged.
+
+Under **Try your own project**, pick a local ZIP, open a desktop folder or revisit a saved local sample. Practice asks you to recall the destination of up to three saved import or export lines. UNAI skips ambiguous links and opens the usual project map if none qualify. A file reference alone cannot establish what runs or whether a project has a bug. UNAI keeps the imported excerpts in the existing local library. This path never uploads or executes the files.
+
 ## Study a project
 
 Open **Projects → Voxel workshop** to follow the same ideas into source files offline. The project map suggests a reading order before opening an excerpt. Follow a link to see its exact import or export and the target file. The first calculation turns logs into planks. Predict the output, repair an off-by-one error, reproduce the rule with the source hidden, and add a new requirement. This older expression exercise checks six examples.
@@ -69,7 +81,7 @@ Build the desktop app with `flutter build linux --release`. Run `./build/linux/x
 
 ## Android private preview
 
-The separate **UNAI Preview 0.3.0-preview.3** build targets ARM64 devices running Android 7.0 or later. Its package `de.khonager.unai.preview` and signing certificate are unique to this one-off preview. Its signing key was discarded after verification. It installs alongside UNAI Dev with empty storage. It cannot update the development build or read its projects. Keep the existing app installed to retain its data. This preview is outside the Core update channel. See [verification](docs/VERIFICATION.md) for build differences and test coverage.
+The separate **UNAI Preview 0.3.0-preview.3** build targets ARM64 devices running Android 7.0 or later. It predates the reading practice path. Its package `de.khonager.unai.preview` and signing certificate are unique to this one-off preview. Its signing key was discarded after verification. It installs alongside UNAI Dev with empty storage. It cannot update the development build or read its projects. Keep the existing app installed to retain its data. This preview is outside the Core update channel. See [verification](docs/VERIFICATION.md) for build differences and test coverage.
 
 ## Install or update with Core on Android
 
