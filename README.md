@@ -4,27 +4,36 @@ UNAI is a Flutter app for people who have shipped an app with AI and want to mai
 
 ## Learn offline
 
-Choose **Learn → Start learning**. The five original **Dart essentials** lessons use rules from a voxel game.
+Choose **Learn → Start learning**. The 15 **Dart essentials** lessons take you from a one-line calculation to packing orders for a voxel workshop.
 
-| Lesson | Skill | Independent review |
+| Unit | Lessons | What you will build |
 | --- | --- | --- |
-| Cut planks | Read a function header and multiply a count | Make torches |
-| Update stock | Combine two named inputs | Track gains and losses |
-| Mix clay | Group operations and understand precedence | Add crafted planks to storage |
-| Earn a bonus | Include or exclude a threshold | Price a tunnel light |
-| Pack a crate | Combine arithmetic with a conditional | Find the shortfall for a goal |
+| Functions and expressions | Cut planks, Update stock, Mix clay, Earn a bonus, Pack a crate | Name inputs, group operations and apply a threshold |
+| Variables and decisions | Price a recipe, Check supplies, Track a balance, Set a toll | Give intermediate results types and use decisions to change a total |
+| Lists and loops | Count slots, Inspect the queue, Total a haul | Handle an empty list, read an item safely and accumulate a total |
+| Inventory challenges | Filter stacks, Find the largest stack, Ship an order | Filter items, track a maximum and pack whole stacks in order |
 
 1. Plan the rule in words. Identify the inputs and the result before seeing code.
 2. Trace a worked example with a different rule.
-3. Write only the missing expression. Two optional hints guide your reasoning. Check an answer with **Check answer**, Ctrl+Enter or Cmd+Enter. Enter alone inserts a newline.
-4. Rebuild the entire function in a blank editor. The example, previous answer and hints are hidden. Passing unlocks the next lesson and adds a new problem to the review queue.
-5. Choose **Review** for that lesson and solve the new problem without hints. This earns mastery for the skill. Replay is available anytime. Review has no timer or daily gate.
+3. Write the missing expression or function body. Two optional hints guide your reasoning. Select **Check answer** or press Ctrl+Enter or Cmd+Enter. Enter continues the current indentation, Tab moves focus and Escape leaves the editor. Swipe the symbol row on a phone to insert punctuation or replace a selection.
+4. Rebuild the entire function from memory. The editor starts blank and hides the example and hints. Passing unlocks the next lesson and adds a different problem to the review queue.
+5. Solve the new problem independently to earn mastery. The final challenge combines list traversal, decisions and two running totals to work out a dispatch payout.
 
-The checker parses a deliberately small subset of Dart. It accepts a bare expression in guided practice, then one typed integer function with the specified name and one or two named integer inputs in order. Use an arrow body or a single return statement. Supported expressions include decimal integers, parameter reads, parentheses, unary minus, `+`, `-`, `*` and integer comparisons (`<`, `<=`, `>`, `>=`, `==`, `!=`) with `? :`. Calls, declarations inside the body, comments and other Dart features are outside this exercise language. Submitted code is never compiled or executed.
+Review intervals grow from 1 to 3, 7, 14 and 30 days, then stay at 30 days. The next review alternates between recalling the original rule and applying it to the other task as you move up the intervals. Early success keeps the same date. A wrong, nonempty review answer makes the skill due immediately. It keeps your mastery and restarts the interval at one day on success. The date is stored in UTC and displayed in local time. There are no notifications or daily gates.
 
-Answers are limited to 512 UTF-16 code units, 128 tokens, five digits per literal and a magnitude of 1,000,000 per evaluated intermediate. Each input takes the values 0 through 10, 12, 15, 20, 25, 30 and 100. Equivalent answers can pass. A failure shows a syntax tip or the first mismatching case. Agreement on 17 or 289 samples leaves untested inputs, so use the examples to reason about the rule.
+## What the Dart checker accepts
 
-The app saves checkpoints after successful practice, rebuild and review in `dart-progress-v1.json` in the application support directory. Only stable lesson IDs and milestones are recorded. Drafts disappear when you leave a task. The existing `unai-library-v1.json` and saved project progress remain independent.
+Guided practice takes an expression or the statements inside a function body. Rebuild and review take one `int` function with the specified name and parameters in order. It takes one or two `int` inputs or one read-only `List<int>`. Use an arrow expression or a block with one final return statement. Individual lessons require you to use the skill on at least one sampled path. An unused local earns no credit.
+
+- Use decimal integers, parentheses, unary minus, `+`, `-`, `*`, integer comparisons (`<`, `<=`, `>`, `>=`, `==`, `!=`) and `? :`.
+- Declare initialized `int` and `bool` locals with optional `final`. Change a mutable integer with `=`, `+=` or `-=`. Use braces around each `if` and `else` block.
+- Read a list with `.length` or an index. Use at most one `for (int item in items)` loop over the input list. Calls, recursion, additional loops, imports, comments, list writes, `&&` and `||` are outside this subset.
+
+UNAI parses the answer and checks the supported operations offline. It never compiles or runs submitted Dart. Limits are 512 UTF-16 code units, 128 tokens, 64 nesting levels, five digits per literal, 512 evaluation steps per sample and an absolute value of 1,000,000 per arithmetic result. The checker tries integer inputs from 0 through 10, then 12, 15, 20, 25, 30 and 100. For pairs it checks all 289 combinations. The [19 list samples](lib/core/dart_check.dart) range from empty to ten items. Feedback shows a syntax tip or the first failing case. Passing a finite set of examples leaves other inputs untested.
+
+## Local progress
+
+UNAI reads 0.2 checkpoints from `dart-progress-v1.json` in application support. On the first change, the same file upgrades to version 2 with lesson IDs, milestones and review schedules. A previously mastered skill stays mastered and is ready for review. A rebuild in progress still opens at the blank editor. Draft answers disappear when you leave. Your project library and its progress remain separate in `unai-library-v1.json`. Keep a copy before downgrading because 0.2 cannot read version 2.
 
 ## Study a project
 
@@ -54,9 +63,13 @@ flutter run -d <device-id>
 
 For a Linux desktop build, use `flutter build linux`. For Windows, use `flutter build windows` on Windows. For local Android development, use `flutter run` or `flutter build apk --debug`. The signed Core build is described below. Use `flutter build ios` for iOS. iOS builds require macOS and Xcode. Android development releases use the permanent package ID `de.khonager.unai.dev`.
 
-## Linux desktop preview
+## Linux desktop
 
-For the **0.2.0-dev.2** x86_64 preview, extract the archive, open the UNAI directory and run `./unai`. Keep `lib/` and `data/` beside it. This build requires GTK 3, glibc 2.34 or newer and graphics support. See [verification](docs/VERIFICATION.md) for the test scope. The Linux preview is distributed separately from Android releases.
+Build the desktop app with `flutter build linux --release`. Run `./build/linux/x64/release/bundle/unai` and keep its `lib/` and `data/` directories alongside it. Use `flutter run -d linux` to try the debug build. The 0.3 native checks used the debug engine. See [verification](docs/VERIFICATION.md) for the test scope.
+
+## Android private preview
+
+The separate **UNAI Preview 0.3.0-preview.3** build targets ARM64 devices running Android 7.0 or later. Its package `de.khonager.unai.preview` and signing certificate are unique to this one-off preview. Its signing key was discarded after verification. It installs alongside UNAI Dev with empty storage. It cannot update the development build or read its projects. Keep the existing app installed to retain its data. This preview is outside the Core update channel. See [verification](docs/VERIFICATION.md) for build differences and test coverage.
 
 ## Install or update with Core on Android
 
@@ -75,7 +88,7 @@ For each development update, increase the build number in `pubspec.yaml` and pus
 
 - `lib/core/` contains the Dart importers, source selection, course model, exercise checks, and on-disk library.
 - `lib/main.dart` opens Learn and Projects, handles pickers and repository links, and shows the course library.
-- `lib/dart_path.dart` and `lib/dart_practice.dart` present the authored lessons, checkpoint status and review queue.
+- `lib/dart_path.dart`, `lib/dart_editor.dart` and `lib/dart_practice.dart` present the authored lessons, checkpoint status and review queue.
 - `lib/study.dart` presents the lesson sequence using standard Flutter controls.
 - `test/` covers local and public imports, offline persistence, and the practice flow.
 
