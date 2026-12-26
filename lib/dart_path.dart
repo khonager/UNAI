@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'core/dart_lessons.dart';
 import 'core/dart_progress.dart';
 import 'dart_practice.dart';
+import 'review_date.dart';
 
 const _ink = Color(0xff102f39);
 const _mint = Color(0xff89f1d8);
@@ -16,7 +19,61 @@ class DartPath extends StatefulWidget {
   State<DartPath> createState() => _DartPathState();
 }
 
-class _DartPathState extends State<DartPath> {
+const _units = {
+  0: 'Functions and expressions',
+  5: 'Variables and decisions',
+  9: 'Lists and loops',
+  12: 'Inventory challenges',
+};
+
+class _DartPathState extends State<DartPath> with WidgetsBindingObserver {
+  Timer? _refresh;
+  bool showAllReviews = false;
+  DateTime? get upcoming {
+    final dates =
+        dartLessons
+            .where((lesson) => !widget.progress.due(lesson.id))
+            .map((l) => widget.progress.nextReview(l.id))
+            .nonNulls
+            .toList()
+          ..sort();
+    return dates.firstOrNull;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _schedule();
+  }
+
+  void _schedule() {
+    _refresh?.cancel();
+    final next = upcoming;
+    if (next == null) return;
+    final wait = next.difference(DateTime.now());
+    if (wait.isNegative) return;
+    _refresh = Timer(wait + const Duration(seconds: 1), _update);
+  }
+
+  void _update() {
+    if (!mounted) return;
+    _schedule();
+    setState(() {});
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _update();
+  }
+
+  @override
+  void dispose() {
+    _refresh?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
   Milestone mark(DartLesson lesson) => widget.progress.at(lesson.id);
 
   Future<void> _open(DartLesson lesson, {bool review = false}) async {
@@ -29,7 +86,7 @@ class _DartPathState extends State<DartPath> {
         ),
       ),
     );
-    if (mounted) setState(() {});
+    _update();
   }
 
   @override
@@ -38,13 +95,18 @@ class _DartPathState extends State<DartPath> {
     final next = dartLessons
         .where((l) => mark(l).index < Milestone.rebuilt.index)
         .firstOrNull;
-    final ready = dartLessons
-        .where((l) => mark(l) == Milestone.rebuilt)
-        .toList();
+    final ready = dartLessons.where((l) => widget.progress.due(l.id)).toList();
+    final active = next == null
+        ? dartLessons.length - 1
+        : dartLessons.indexOf(next);
+    final unit = _units.keys.lastWhere((i) => i <= active);
+    final soon = upcoming;
     final mastered = dartLessons
         .where((l) => mark(l) == Milestone.mastered)
         .length;
-    final rebuilt = mastered + ready.length;
+    final rebuilt = dartLessons
+        .where((l) => mark(l).index >= Milestone.rebuilt.index)
+        .length;
     final total = dartLessons.length;
     final finished = mastered == total;
     final wide =
@@ -58,7 +120,7 @@ class _DartPathState extends State<DartPath> {
             color: _ink,
             borderRadius: BorderRadius.circular(22),
           ),
-          padding: EdgeInsets.all(wide ? 28 : 20),
+          padding: EdgeInsets.all(wide ? 26 : 16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -75,7 +137,7 @@ class _DartPathState extends State<DartPath> {
                     ),
                   ),
                   CustomPaint(
-                    size: Size(wide ? 110 : 78, wide ? 84 : 60),
+                    size: Size(wide ? 94 : 56, wide ? 72 : 43),
                     painter: const _Voxels(),
                   ),
                 ],
@@ -92,14 +154,18 @@ class _DartPathState extends State<DartPath> {
               const SizedBox(height: 10),
               Text(
                 finished
-                    ? 'You solved all five review challenges. Follow these rules into the Voxel workshop files in Projects.'
-                    : 'Turn game rules into functions. Trace an example, write the rule, then rebuild it from memory.',
+                    ? 'You solved all $total challenges. Practice due skills or follow the workshop code in Projects.'
+                    : next == null
+                    ? 'You rebuilt every function. Apply each skill to a new problem without hints.'
+                    : rebuilt == 0
+                    ? 'Build a voxel game inventory in $total lessons. Trace each rule, then write it from memory.'
+                    : 'Up next · ${next.title}\n${next.overview}',
                 style: theme.textTheme.bodyLarge!.copyWith(
                   color: const Color(0xffd5e6e9),
                   height: 1.45,
                 ),
               ),
-              const SizedBox(height: 24),
+              SizedBox(height: wide ? 22 : 16),
               Semantics(
                 label: '$rebuilt of $total rebuilt, $mastered mastered',
                 child: ExcludeSemantics(
@@ -145,7 +211,7 @@ class _DartPathState extends State<DartPath> {
                   ),
                 ),
               ),
-              const SizedBox(height: 24),
+              SizedBox(height: wide ? 22 : 16),
               FilledButton(
                 style: FilledButton.styleFrom(
                   backgroundColor: _mint,
@@ -162,7 +228,7 @@ class _DartPathState extends State<DartPath> {
                 },
                 child: Text(
                   next == null
-                      ? (finished ? 'Explore projects' : 'Start review')
+                      ? (ready.isEmpty ? 'Explore projects' : 'Start review')
                       : mark(next) == Milestone.practiced
                       ? 'Resume rebuild'
                       : rebuilt == 0
@@ -181,10 +247,15 @@ class _DartPathState extends State<DartPath> {
         const SizedBox(height: 20),
         if (ready.isNotEmpty)
           _reviewPanel(ready)
+        else if (soon != null)
+          _note(
+            'Next review · ${reviewDate(context, soon)}. Practicing early keeps the same date.',
+          )
         else if (wide)
           _note(
-            finished ? 'Review any skill again by choosing its lesson.' : 'Rebuild each function to unlock the next lesson. Solve a different challenge without hints to earn mastery.',
+            'Rebuild each function to unlock the next lesson. Solve a different problem to earn mastery.',
           ),
+        if (!wide && soon != null && ready.isEmpty) const SizedBox(height: 16),
       ],
     );
     final path = Column(
@@ -196,11 +267,12 @@ class _DartPathState extends State<DartPath> {
             fontWeight: FontWeight.bold,
           ),
         ),
-        const SizedBox(height: 14),
-        for (final (i, lesson) in dartLessons.indexed) _tile(i, lesson, next),
-        if (!wide && ready.isEmpty)
+        const SizedBox(height: 8),
+        for (final (n, start) in _units.keys.indexed)
+          _chapter(n, start, unit, next),
+        if (!wide && ready.isEmpty && soon == null)
           _note(
-            finished ? 'Replay any lesson to keep practicing.' : 'Rebuild a function to unlock the next lesson and a new review challenge.',
+            'Rebuild a function to unlock the next lesson and a new review challenge.',
           ),
       ],
     );
@@ -221,6 +293,34 @@ class _DartPathState extends State<DartPath> {
               : Column(children: [intro, path]),
         ),
       ),
+    );
+  }
+
+  Widget _chapter(int n, int start, int unit, DartLesson? next) {
+    final theme = Theme.of(context);
+    final end =
+        _units.keys.where((i) => i > start).firstOrNull ?? dartLessons.length;
+    final built = dartLessons
+        .sublist(start, end)
+        .where((l) => mark(l).index >= Milestone.rebuilt.index)
+        .length;
+    return ExpansionTile(
+      key: ValueKey((start, unit)),
+      initiallyExpanded: start == unit,
+      tilePadding: EdgeInsets.zero,
+      shape: const Border(),
+      collapsedShape: const Border(),
+      childrenPadding: const EdgeInsets.only(top: 6, bottom: 6),
+      title: Text(
+        _units[start]!,
+        style: theme.textTheme.titleMedium!.copyWith(
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      subtitle: Text('Unit ${n + 1}  ·  $built of ${end - start} rebuilt'),
+      children: [
+        for (int i = start; i < end; i++) _tile(i, dartLessons[i], next),
+      ],
     );
   }
 
@@ -252,16 +352,30 @@ class _DartPathState extends State<DartPath> {
             ),
           ),
           const SizedBox(height: 6),
-          const Text('Solve a new problem without hints to master the skill.'),
+          const Text(
+            'Solve without hints. Successful reviews return after 1, 3, 7, 14 and 30 days.',
+          ),
           const SizedBox(height: 10),
           Wrap(
             spacing: 8,
             runSpacing: 8,
             children: [
-              for (final lesson in ready)
+              for (final lesson in ready.take(
+                showAllReviews ? ready.length : 2,
+              ))
                 OutlinedButton(
                   onPressed: () => _open(lesson, review: true),
                   child: Text('Review ${lesson.title}'),
+                ),
+              if (ready.length > 2)
+                TextButton(
+                  onPressed: () =>
+                      setState(() => showAllReviews = !showAllReviews),
+                  child: Text(
+                    showAllReviews
+                        ? 'Show fewer'
+                        : 'All ${ready.length} reviews',
+                  ),
                 ),
             ],
           ),
@@ -279,7 +393,10 @@ class _DartPathState extends State<DartPath> {
     final status = switch (state) {
       Milestone.practiced => 'Resume rebuild',
       Milestone.rebuilt => 'Rebuilt · Replay',
-      Milestone.mastered => 'Mastered · Review again',
+      Milestone.mastered =>
+        widget.progress.due(lesson.id)
+            ? 'Mastered · Due now'
+            : 'Mastered · ${reviewDate(context, widget.progress.nextReview(lesson.id)!)}',
       Milestone.newLesson => locked ? 'Locked' : 'Up next',
     };
     return Padding(
