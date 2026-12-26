@@ -6,7 +6,7 @@ This practice path was added after the 0.3.0-preview.3 APK. No new Android or de
 
 - `flutter analyze --no-pub` passed. All 15 case and link tests passed under the Dart VM. The temporary copies used `package:test/test.dart` in place of the Flutter test import, with the same assertions and project dependencies.
 - A separate Dart check used temporary files to load the three maps, save a two-file synthetic ZIP, mark a project lesson complete and reload a mastered Dart lesson. The expected link survived reload and both saved files stayed byte-for-byte identical after reading.
-- The shared host ran out of memory compiling the Flutter test listener. The new app-entry and map widget tests have **not run**. No screenshots or physical-device checks are available for this path. The earlier 0.3 results below cover the course before this change.
+- The shared host ran out of memory compiling the Flutter test listener. [Isolated run 51919169099](https://github.com/khonager/UNAI/actions/runs/51919169099/job/160522070116) then passed all 82 Flutter tests at `24f1522`, including the four reading-entry and five map tests. The binary preview predates these changes.
 
 Run these tests on a host with Flutter 3.50.1 and sufficient free memory.
 
@@ -16,6 +16,14 @@ flutter test --no-pub -j 1 test/project_map_test.dart test/reading_entry_test.da
 ```
 
 For a manual check, open **Projects → Read unfamiliar code → Poster checkout**. Trace the checkout link, try an incorrect answer, return to the map and finish the three checks. Confirm that **Open source** appears only after success and that following the import shows the delivery charge. Reopen a local sample with a relative import, recall its target and check that the existing lesson progress is unchanged. Check a sample without links too. It should open the ordinary project map.
+
+## Optional launcher repair
+
+Run `flutter analyze --no-pub` and `flutter test --no-pub -j 1 -r expanded` on the source checkout, including `test/launcher_repair_test.dart`. The synthetic fixture has its own short-lived maps. No platform preferences, user projects or saved answers are involved.
+
+1. Open **Projects → Read unfamiliar code → Launcher repair**. Pick the screen and a visual check. Confirm you can still open all three files.
+2. Edit only one key. Check the failure, review a file and confirm the draft remains. Try display names in both fields to exercise the matching-name case.
+3. Repair both keys, verify the result indicates a retry, then finish. Confirm the three original practice marks and Dart progress are unchanged. Reopen to try an independent repair with a fresh draft.
 
 ## Dart essentials 0.3 verification
 

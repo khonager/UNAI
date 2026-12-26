@@ -45,6 +45,10 @@ Choose **Projects → Read unfamiliar code** in the latest source checkout. Each
 
 The three checks in each example have fixed answers and explanations. You can return to the map after a miss. After the last check, choose **Open source** to compare the files. The checkmarks last until you leave this practice area. Practice leaves Dart mastery and project completions unchanged.
 
+**Launcher repair** is a separate optional exercise. In a fictional launcher, changing Sketchpad also changes Puzzlebox. Pick a file to investigate, predict how to check the saved settings, then inspect any of the three files even if your guess was wrong. Edit the read and write keys and select **Test repair**. A hint is available. Results distinguish independent work, review, retries and hints for this visit. Drafts disappear on exit.
+
+Each field takes one expression of at most 48 UTF-16 code units. The checker recognizes the variables `projectId` and `displayName`, the quoted literal `'channel'`, and a single quoted interpolation of either variable with an optional `channel:` prefix. Single or double quotes and braced variables are supported. These choices map to fixed operations on two temporary maps. Checks cover defaults, reopened preferences, independent updates and two projects named Studio. No learner code runs or touches device preferences.
+
 Under **Try your own project**, pick a local ZIP, open a desktop folder or revisit a saved local sample. Practice asks you to recall the destination of up to three saved import or export lines. UNAI skips ambiguous links and opens the usual project map if none qualify. A file reference alone cannot establish what runs or whether a project has a bug. UNAI keeps the imported excerpts in the existing local library. This path never uploads or executes the files.
 
 ## Study a project
