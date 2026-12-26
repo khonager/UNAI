@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:unai/core/course.dart';
 import 'package:unai/core/library.dart';
+import 'package:unai/core/source_links.dart';
 import 'package:unai/core/sources.dart';
 import 'package:unai/study.dart';
 
@@ -29,6 +30,56 @@ void main() {
       ),
     );
   }
+
+  testWidgets(
+    'a hidden map reports original file and link indices without reading code',
+    (tester) async {
+      final workshop = voxelWorkshop();
+      final selected = <(int, SourceLink?)>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: ProjectFiles(
+                course: workshop,
+                entry: 'lib/workshop.dart',
+                roles: const {
+                  'lib/workshop.dart': 'Combines crafting and storage.',
+                },
+                revealed: false,
+                onOpen: (index, via) => selected.add((index, via)),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(find.text('Entry point'), findsOneWidget);
+      expect(find.text('Combines crafting and storage.'), findsOneWidget);
+      expect(find.text('Open lib/crafting.dart'), findsNothing);
+      final entry = find.text('lib/workshop.dart');
+      expect(
+        tester.getTopLeft(entry).dy,
+        lessThan(tester.getTopLeft(find.text('lib/crafting.dart')).dy),
+      );
+      await tester.tap(entry);
+      await tester.pumpAndSettle();
+      for (final link in workshop.links) {
+        await tester.tap(find.text('Trace ${link.to}'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining(link.statement), findsNothing);
+      }
+      expect(selected, [
+        (2, null),
+        (0, workshop.links.first),
+        (1, workshop.links.last),
+      ]);
+      expect(
+        find.textContaining('storeBlocks', findRichText: true),
+        findsNothing,
+      );
+      expect(find.byType(LessonScreen), findsNothing);
+    },
+  );
 
   testWidgets('follow an import to reveal its statement and target excerpt', (
     tester,

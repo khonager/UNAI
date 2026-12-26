@@ -14,7 +14,7 @@ class CourseScreen extends StatefulWidget {
 }
 
 class _CourseScreenState extends State<CourseScreen> {
-  Future<void> _openLesson(int index, {SourceLink? via}) async {
+  Future<void> _openLesson(int index, SourceLink? via) async {
     final course = widget.course;
     await Navigator.push(
       context,
@@ -29,40 +29,10 @@ class _CourseScreenState extends State<CourseScreen> {
     if (mounted) setState(() {});
   }
 
-  static final _workshopId = voxelWorkshop().id;
-
   @override
   Widget build(BuildContext context) {
     final course = widget.course;
     final theme = Theme.of(context);
-    final lessons = course.lessons;
-    // Keep progress keyed to the original indices, even when reading out of order.
-    // ZIPs may contain repeated paths. Don't guess at an ambiguous target.
-    int indexOf(String path) {
-      final match = lessons.indexWhere((lesson) => lesson.path == path);
-      return lessons.lastIndexWhere((lesson) => lesson.path == path) == match
-          ? match
-          : -1;
-    }
-
-    final links = course.links
-        .where((link) => indexOf(link.from) >= 0 && indexOf(link.to) >= 0)
-        .toList();
-    final formula = lessons.indexWhere((lesson) => lesson.formula != null);
-    final workshop = course.id == _workshopId;
-    final order = <int>{
-      if (!workshop && links.isNotEmpty)
-        for (final link in links) ...[indexOf(link.from), indexOf(link.to)]
-      else if (formula >= 0)
-        formula,
-      ...List.generate(lessons.length, (index) => index),
-    };
-    final guide = switch ((workshop, links.isNotEmpty, formula >= 0)) {
-      (true, _, _) => 'Start with crafting.dart to turn logs into planks. Follow them into storage in inventory.dart. Then see how workshop.dart joins both steps.',
-      (_, true, _) => 'Start with the first file to trace a link in this sample. Follow an import to see what it brings in, or an export to see what it shares.',
-      (_, _, true) => 'No file links found in this sample. Start with the first calculation. Predict its result, then rebuild it from memory.',
-      _ => 'No file links found in this sample. Start with a familiar filename. Guess its job, then check the names in its excerpt.',
-    };
     return Scaffold(
       appBar: AppBar(title: Text(course.title)),
       body: SafeArea(
@@ -82,18 +52,13 @@ class _CourseScreenState extends State<CourseScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  '${course.origin} · ${course.completed.length} of ${lessons.length} complete',
+                  '${course.origin} · ${course.completed.length} of ${course.lessons.length} complete',
                   style: theme.textTheme.bodyMedium,
                 ),
                 const SizedBox(height: 16),
-                Text(guide, style: theme.textTheme.bodyLarge),
+                Text(course.guide, style: theme.textTheme.bodyLarge),
                 const SizedBox(height: 16),
-                for (final index in order)
-                  _fileCard(context, index, [
-                    for (final link in links)
-                      if (link.from == lessons[index].path)
-                        (link, indexOf(link.to)),
-                  ]),
+                ProjectFiles(course: course, onOpen: _openLesson),
               ],
             ),
           ),
@@ -101,14 +66,90 @@ class _CourseScreenState extends State<CourseScreen> {
       ),
     );
   }
+}
+
+extension _CourseMap on Course {
+  static final _workshopId = voxelWorkshop().id;
+  bool get workshop => id == _workshopId;
+  int get formula => lessons.indexWhere((lesson) => lesson.formula != null);
+
+  // ZIPs may contain repeated paths. Don't guess at an ambiguous target.
+  int uniqueIndex(String? path) {
+    final match = lessons.indexWhere((lesson) => lesson.path == path);
+    return lessons.lastIndexWhere((lesson) => lesson.path == path) == match
+        ? match
+        : -1;
+  }
+
+  Iterable<SourceLink> get resolvedLinks => links.where(
+    (link) => uniqueIndex(link.from) >= 0 && uniqueIndex(link.to) >= 0,
+  );
+
+  String get guide =>
+      switch ((workshop, resolvedLinks.isNotEmpty, formula >= 0)) {
+        (true, _, _) => 'Start with crafting.dart to turn logs into planks. Follow them into storage in inventory.dart. Then see how workshop.dart joins both steps.',
+        (_, true, _) => 'Start with the first file to trace a link in this sample. Follow an import to see what it brings in, or an export to see what it shares.',
+        (_, _, true) => 'No file links found in this sample. Start with the first calculation. Predict its result, then rebuild it from memory.',
+        _ => 'No file links found in this sample. Start with a familiar filename. Guess its job, then check the names in its excerpt.',
+      };
+}
+
+/// A file map that leaves navigation and source visibility to its host.
+/// Paths in [roles] and [entry] are relative to the project root.
+class ProjectFiles extends StatelessWidget {
+  const ProjectFiles({
+    super.key,
+    required this.course,
+    required this.onOpen,
+    this.roles,
+    this.entry,
+    this.revealed = true,
+  });
+
+  final Course course;
+  final void Function(int index, SourceLink? via) onOpen;
+  final Map<String, String>? roles;
+  final String? entry;
+  final bool revealed;
+
+  @override
+  Widget build(BuildContext context) {
+    final links = course.resolvedLinks.toList();
+    final first = course.uniqueIndex(entry);
+    final formula = course.formula;
+    // Keep progress keyed to original indices, even when reading out of order.
+    final order = <int>{
+      if (first >= 0) first,
+      if (!course.workshop && links.isNotEmpty)
+        for (final link in links) ...[
+          course.uniqueIndex(link.from),
+          course.uniqueIndex(link.to),
+        ]
+      else if (formula >= 0)
+        formula,
+      ...List.generate(course.lessons.length, (index) => index),
+    };
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final index in order)
+          _fileCard(context, index, index == first, [
+            for (final link in links)
+              if (link.from == course.lessons[index].path)
+                (link, course.uniqueIndex(link.to)),
+          ]),
+      ],
+    );
+  }
 
   Widget _fileCard(
     BuildContext context,
     int index,
+    bool isEntry,
     List<(SourceLink, int)> links,
   ) {
-    final course = widget.course;
     final lesson = course.lessons[index];
+    final role = roles?[lesson.path];
     final done = course.completed.contains(index);
     final colors = Theme.of(context).colorScheme;
     return Card.outlined(
@@ -124,13 +165,28 @@ class _CourseScreenState extends State<CourseScreen> {
           ListTile(
             leading: Icon(
               done ? Icons.check_circle_outline : Icons.code,
+              semanticLabel: done && role != null ? 'Complete' : null,
               color: colors.primary,
             ),
-            title: Text(lesson.path),
+            title: isEntry
+                ? Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Entry point',
+                        style: Theme.of(context).textTheme.labelLarge
+                            ?.copyWith(color: colors.primary),
+                      ),
+                      Text(lesson.path),
+                    ],
+                  )
+                : Text(lesson.path),
             subtitle: Text(
-              '${done ? 'Complete · ' : ''}${lesson.language} · ${lesson.formula == null ? 'Source recall' : 'Predict, rebuild, and extend'}',
+              role ??
+                  '${done ? 'Complete · ' : ''}${lesson.language} · ${lesson.formula == null ? 'Source recall' : 'Predict, rebuild, and extend'}',
             ),
-            onTap: () => _openLesson(index),
+            onTap: () => onOpen(index, null),
           ),
           for (final (link, target) in links) ...[
             const Divider(height: 1),
@@ -140,11 +196,11 @@ class _CourseScreenState extends State<CourseScreen> {
                 Icons.subdirectory_arrow_right,
                 color: colors.primary,
               ),
-              title: Text('Open ${link.to}'),
+              title: Text('${revealed ? 'Open' : 'Trace'} ${link.to}'),
               subtitle: Text(
                 'Follow ${link.statement.startsWith('export') ? 'export' : 'import'} from line ${link.line}',
               ),
-              onTap: () => _openLesson(target, via: link),
+              onTap: () => onOpen(target, link),
             ),
           ],
         ],
