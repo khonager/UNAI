@@ -1,0 +1,48 @@
+name: Verify launcher exercise at f54730f
+on:
+  push:
+    branches:
+      - verify/unai-launcher-f54730f
+    paths:
+      - .github/workflows/launcher-f54730f.yml
+
+permissions: {}
+
+jobs:
+  test:
+    if: >-
+      github.repository == 'khonager/UNAI' &&
+      github.event.repository.private == false &&
+      github.run_attempt == 1 &&
+      (github.event.created || github.event.before == 'f54730fe3a5011ea47acadd08575ba6ace81b9fe')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CI: 'true'
+      FLUTTER_SUPPRESS_ANALYTICS: 'true'
+      GIT_TERMINAL_PROMPT: '0'
+      UNAI_SHA: 'f54730fe3a5011ea47acadd08575ba6ace81b9fe'
+    steps:
+      - name: Fetch only the public source checkpoint
+        run: |
+          git init -q
+          git fetch --no-tags --depth=1 https://github.com/khonager/UNAI.git "$UNAI_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$UNAI_SHA"
+          test -f test/reading_entry_test.dart
+          test -f test/project_map_test.dart
+          test -f test/launcher_repair_test.dart
+      - name: Use the pinned Flutter 3.50.1 release
+        run: |
+          git clone --quiet --branch 3.50.1 --depth 1 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = ae9b586f34a8443573f82ef57c3bf914a908cbf7
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/flutter/bin/flutter" --version
+      - name: Resolve locked packages
+        id: locked
+        run: flutter pub get --enforce-lockfile
+      - name: Analyze the pinned source
+        run: flutter analyze --no-pub
+      - name: Run all Flutter tests including the launcher, reading entry and map
+        if: "!cancelled() && steps.locked.outcome == 'success'"
+        run: flutter test --no-pub -j 1 --reporter expanded
