@@ -1,11 +1,15 @@
+import 'package:flutter/services.dart' as services;
 import 'package:material_ui/material_ui.dart';
 
 import 'core/course.dart';
+import 'core/launcher_repair.dart';
 import 'core/library.dart';
 import 'core/reading_cases.dart';
 import 'core/reading_links.dart';
 import 'core/source_links.dart';
 import 'study.dart';
+
+part 'launcher_repair.dart';
 
 typedef PickCourse = Future<Course?> Function();
 
@@ -28,6 +32,7 @@ class ReadingShelf extends StatefulWidget {
 
 class _ReadingShelfState extends State<ReadingShelf> {
   final checked = <String>{};
+  String? repairResult;
   bool importing = false;
   String? error;
 
@@ -122,6 +127,34 @@ class _ReadingShelfState extends State<ReadingShelf> {
               onTap: importing ? null : () => _open(example.course, example),
             ),
           ),
+        Card.outlined(
+          margin: const EdgeInsets.only(top: 4, bottom: 8),
+          child: ListTile(
+            contentPadding: const EdgeInsets.all(16),
+            title: Text(
+              'Launcher repair',
+              style: theme.textTheme.titleMedium,
+            ),
+            subtitle: Text(
+              repairResult == null
+                  ? 'Optional · Find a shared setting and edit two map keys.'
+                  : 'Optional · $repairResult this visit',
+            ),
+            trailing: const Icon(Icons.edit_outlined),
+            onTap: importing
+                ? null
+                : () => Navigator.push<void>(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => _LauncherRepair(
+                        onSolved: (result) {
+                          if (mounted) setState(() => repairResult = result);
+                        },
+                      ),
+                    ),
+                  ),
+          ),
+        ),
         const SizedBox(height: 14),
         Text('Try your own project', style: theme.textTheme.titleLarge),
         const SizedBox(height: 8),
@@ -424,23 +457,6 @@ class _ReadingRoundState extends State<_ReadingRound> {
     );
   }
 
-  Widget _code(String text) => Container(
-    padding: const EdgeInsets.all(14),
-    margin: const EdgeInsets.only(top: 8, bottom: 16),
-    decoration: BoxDecoration(
-      color: const Color(0xff102f39),
-      borderRadius: BorderRadius.circular(14),
-    ),
-    child: SelectableText(
-      text,
-      style: const TextStyle(
-        fontFamily: 'monospace',
-        color: Color(0xffa2f5e1),
-        height: 1.6,
-      ),
-    ),
-  );
-
   List<Widget> _quiz(ThemeData theme) => [
     Text(
       'Check ${step + 1} of ${questions.length}',
@@ -545,3 +561,20 @@ class _ReadingRoundState extends State<_ReadingRound> {
       ),
   ];
 }
+
+Widget _code(String text) => Container(
+  padding: const EdgeInsets.all(14),
+  margin: const EdgeInsets.only(top: 8, bottom: 16),
+  decoration: BoxDecoration(
+    color: const Color(0xff102f39),
+    borderRadius: BorderRadius.circular(14),
+  ),
+  child: SelectableText(
+    text,
+    style: const TextStyle(
+      fontFamily: 'monospace',
+      color: Color(0xffa2f5e1),
+      height: 1.6,
+    ),
+  ),
+);
