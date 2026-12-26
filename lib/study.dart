@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'core/arithmetic.dart';
 import 'core/course.dart';
 import 'core/library.dart';
+import 'core/source_links.dart';
 
 class CourseScreen extends StatefulWidget {
   const CourseScreen({super.key, required this.course, required this.library});
@@ -13,13 +14,14 @@ class CourseScreen extends StatefulWidget {
 }
 
 class _CourseScreenState extends State<CourseScreen> {
-  Future<void> _openLesson(int index) async {
+  Future<void> _openLesson(int index, {SourceLink? via}) async {
     final course = widget.course;
     await Navigator.push(
       context,
       MaterialPageRoute<void>(
         builder: (_) => LessonScreen(
           lesson: course.lessons[index],
+          via: via,
           onComplete: () => widget.library.complete(course, index),
         ),
       ),
@@ -27,75 +29,125 @@ class _CourseScreenState extends State<CourseScreen> {
     if (mounted) setState(() {});
   }
 
+  static final _workshopId = voxelWorkshop().id;
+
   @override
   Widget build(BuildContext context) {
     final course = widget.course;
+    final theme = Theme.of(context);
+    final lessons = course.lessons;
+    // Keep progress keyed to the original indices, even when reading out of order.
+    // ZIPs may contain repeated paths. Don't guess at an ambiguous target.
+    int indexOf(String path) {
+      final match = lessons.indexWhere((lesson) => lesson.path == path);
+      return lessons.lastIndexWhere((lesson) => lesson.path == path) == match
+          ? match
+          : -1;
+    }
+
+    final links = course.links
+        .where((link) => indexOf(link.from) >= 0 && indexOf(link.to) >= 0)
+        .toList();
+    final formula = lessons.indexWhere((lesson) => lesson.formula != null);
+    final workshop = course.id == _workshopId;
+    final order = <int>{
+      if (!workshop && links.isNotEmpty)
+        for (final link in links) ...[indexOf(link.from), indexOf(link.to)]
+      else if (formula >= 0)
+        formula,
+      ...List.generate(lessons.length, (index) => index),
+    };
+    final guide = switch ((workshop, links.isNotEmpty, formula >= 0)) {
+      (true, _, _) => 'Start with crafting.dart to turn logs into planks. Follow them into storage in inventory.dart. Then see how workshop.dart joins both steps.',
+      (_, true, _) => 'Start with the first file to trace a link in this sample. Follow an import to see what it brings in, or an export to see what it shares.',
+      (_, _, true) => 'No file links found in this sample. Start with the first calculation. Predict its result, then rebuild it from memory.',
+      _ => 'No file links found in this sample. Start with a familiar filename. Guess its job, then check the names in its excerpt.',
+    };
     return Scaffold(
       appBar: AppBar(title: Text(course.title)),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 700),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      'Project lessons',
-                      style: Theme.of(context).textTheme.headlineSmall,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      '${course.origin}\n${course.completed.length} of ${course.lessons.length} complete',
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    ),
-                    const SizedBox(height: 12),
-                    if (course.links.isNotEmpty) ...[
-                      Text(
-                        'Follow an import',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const Text(
-                        'An import connects two files. Open a target to study the code it brings in.',
-                      ),
-                      for (final link in course.links)
-                        ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(
-                            link.statement,
-                            style: const TextStyle(fontFamily: 'monospace'),
-                          ),
-                          subtitle: Text(
-                            '${link.from} · Line ${link.line} → ${link.to}',
-                          ),
-                          onTap: () => _openLesson(
-                            course.lessons.indexWhere((l) => l.path == link.to),
-                          ),
-                        ),
-                      const Divider(),
-                    ],
-                    for (final (index, lesson) in course.lessons.indexed)
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: Icon(
-                          course.completed.contains(index)
-                              ? Icons.check_circle_outline
-                              : Icons.code,
-                        ),
-                        title: Text(lesson.path),
-                        subtitle: Text(
-                          '${lesson.language} · ${lesson.formula == null ? 'Source recall' : 'Predict, rebuild, and extend'}',
-                        ),
-                        onTap: () => _openLesson(index),
-                      ),
-                  ],
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 740),
+            child: ListView(
+              padding: const EdgeInsets.all(20),
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text(
+                    'Project map',
+                    style: theme.textTheme.headlineSmall,
+                  ),
                 ),
+                const SizedBox(height: 8),
+                Text(
+                  '${course.origin} · ${course.completed.length} of ${lessons.length} complete',
+                  style: theme.textTheme.bodyMedium,
+                ),
+                const SizedBox(height: 16),
+                Text(guide, style: theme.textTheme.bodyLarge),
+                const SizedBox(height: 16),
+                for (final index in order)
+                  _fileCard(context, index, [
+                    for (final link in links)
+                      if (link.from == lessons[index].path)
+                        (link, indexOf(link.to)),
+                  ]),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _fileCard(
+    BuildContext context,
+    int index,
+    List<(SourceLink, int)> links,
+  ) {
+    final course = widget.course;
+    final lesson = course.lessons[index];
+    final done = course.completed.contains(index);
+    final colors = Theme.of(context).colorScheme;
+    return Card.outlined(
+      semanticContainer: false,
+      clipBehavior: Clip.antiAlias,
+      margin: const EdgeInsets.only(bottom: 12),
+      shape: RoundedRectangleBorder(
+        side: BorderSide(color: colors.outlineVariant),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        children: [
+          ListTile(
+            leading: Icon(
+              done ? Icons.check_circle_outline : Icons.code,
+              color: colors.primary,
+            ),
+            title: Text(lesson.path),
+            subtitle: Text(
+              '${done ? 'Complete · ' : ''}${lesson.language} · ${lesson.formula == null ? 'Source recall' : 'Predict, rebuild, and extend'}',
+            ),
+            onTap: () => _openLesson(index),
+          ),
+          for (final (link, target) in links) ...[
+            const Divider(height: 1),
+            ListTile(
+              tileColor: colors.surfaceContainerLow,
+              leading: Icon(
+                Icons.subdirectory_arrow_right,
+                color: colors.primary,
               ),
+              title: Text('Open ${link.to}'),
+              subtitle: Text(
+                'Follow ${link.statement.startsWith('export') ? 'export' : 'import'} from line ${link.line}',
+              ),
+              onTap: () => _openLesson(target, via: link),
             ),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -106,8 +158,10 @@ class LessonScreen extends StatefulWidget {
     super.key,
     required this.lesson,
     required this.onComplete,
+    this.via,
   });
   final Lesson lesson;
+  final SourceLink? via;
   final Future<void> Function() onComplete;
   @override
   State<LessonScreen> createState() => _LessonScreenState();
@@ -248,6 +302,12 @@ class _LessonScreenState extends State<LessonScreen> {
                     Text(steps[step], style: theme.headlineSmall),
                     const SizedBox(height: 12),
                     if (step == 0) ...[
+                      if (widget.via case final link?) ...[
+                        Text('From ${link.from} · Line ${link.line}'),
+                        const SizedBox(height: 8),
+                        _code(link.statement),
+                        const SizedBox(height: 16),
+                      ],
                       Text(_intro(l)),
                       const SizedBox(height: 12),
                       _code(l.excerpt),
