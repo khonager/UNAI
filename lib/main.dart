@@ -13,6 +13,7 @@ import 'core/library.dart';
 import 'core/local_import.dart';
 import 'core/public_import.dart';
 import 'dart_path.dart';
+import 'reading_practice.dart';
 import 'study.dart';
 
 void main() {
@@ -299,6 +300,29 @@ class _LibraryScreenState extends State<LibraryScreen> {
     return dir == null ? null : importFolder(dir);
   }
 
+  Future<Course?> _saveProject(Future<Course?> Function() pick) async {
+    final course = await pick();
+    if (course == null || !mounted) return null;
+    return library!.add(course);
+  }
+
+  Future<void> _readCode() async {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ReadingShelf(
+          library: library!,
+          pickZip: () => _saveProject(_zip),
+          pickFolder: _canPickFolder ? () => _saveProject(_folder) : null,
+        ),
+      ),
+    );
+    if (mounted) setState(() {});
+  }
+
+  bool get _canPickFolder =>
+      Platform.isWindows || Platform.isLinux || Platform.isMacOS;
+
   Future<void> _import(Future<Course?> Function() getCourse) async {
     if (busy) return;
     setState(() {
@@ -306,10 +330,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
       error = null;
     });
     try {
-      final course = await getCourse();
-      if (course != null) {
-        final saved = await library!.add(course);
-        if (!mounted) return;
+      final saved = await _saveProject(getCourse);
+      if (saved != null && mounted) {
         // Hold the library's action lock while the course route is active.
         await _showCourse(saved);
       }
@@ -391,6 +413,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
                         child: const Text('Retry opening library'),
                       ),
                     if (library != null) ...[
+                      FilledButton.icon(
+                        onPressed: busy ? null : _readCode,
+                        icon: const Icon(Icons.account_tree_outlined),
+                        label: const Text('Read unfamiliar code'),
+                      ),
+                      const SizedBox(height: 20),
                       Text('Your projects', style: textStyle.headlineSmall),
                       const SizedBox(height: 8),
                       const Text(
@@ -401,9 +429,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                         spacing: 8,
                         runSpacing: 8,
                         children: [
-                          if (Platform.isWindows ||
-                              Platform.isLinux ||
-                              Platform.isMacOS)
+                          if (_canPickFolder)
                             FilledButton.tonal(
                               onPressed: busy ? null : () => _import(_folder),
                               child: const Text('Open folder'),
