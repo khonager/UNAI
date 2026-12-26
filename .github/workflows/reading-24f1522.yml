@@ -1,0 +1,43 @@
+name: Verify reading practice at 24f1522
+on:
+  push:
+    branches:
+      - verify/unai-reading-24f1522
+    paths:
+      - .github/workflows/reading-24f1522.yml
+
+permissions: {}
+
+jobs:
+  test:
+    if: >-
+      github.repository == 'khonager/UNAI' &&
+      github.event.repository.private == false &&
+      github.run_attempt == 1 &&
+      (github.event.created || github.event.before == '24f15227070c7d0ad4ba4656510bdaf89100501b')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CI: 'true'
+      FLUTTER_SUPPRESS_ANALYTICS: 'true'
+      GIT_TERMINAL_PROMPT: '0'
+      UNAI_SHA: '24f15227070c7d0ad4ba4656510bdaf89100501b'
+    steps:
+      - name: Fetch only the public source checkpoint
+        run: |
+          git init -q
+          git fetch --no-tags --depth=1 https://github.com/khonager/UNAI.git "$UNAI_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$UNAI_SHA"
+          test -f test/reading_entry_test.dart
+          test -f test/project_map_test.dart
+      - name: Use the pinned Flutter 3.50.1 release
+        run: |
+          git clone --quiet --branch 3.50.1 --depth 1 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = ae9b586f34a8443573f82ef57c3bf914a908cbf7
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/flutter/bin/flutter" --version
+      - name: Resolve locked packages
+        run: flutter pub get --enforce-lockfile
+      - name: Run all Flutter tests including the reading entry and project map
+        run: flutter test --no-pub -j 1 --reporter expanded
