@@ -1,0 +1,106 @@
+name: UNAI Windows development release
+on:
+  push:
+    branches: [unstable]
+    paths:
+      - '.github/workflows/windows-development.yml'
+      - 'lib/**'
+      - 'windows/**'
+      - 'test/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: unai-windows-development
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.repository == 'khonager/UNAI' && github.ref == 'refs/heads/unstable'
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+      - run: flutter build windows --release
+      - name: Smoke-test native Windows launch
+        run: |
+          $release = Resolve-Path 'build/windows/x64/runner/Release'
+          $exe = Join-Path $release 'unai.exe'
+          if (!(Test-Path $exe) -or !(Test-Path (Join-Path $release 'flutter_windows.dll')) -or !(Test-Path (Join-Path $release 'data/flutter_assets'))) { throw 'Incomplete release layout' }
+          $process = Start-Process -FilePath $exe -WorkingDirectory $release -PassThru
+          try {
+            $deadline = (Get-Date).AddSeconds(30)
+            do {
+              Start-Sleep -Seconds 1
+              $process.Refresh()
+              if ($process.HasExited) { throw "UNAI exited during launch ($($process.ExitCode))" }
+            } until ($process.MainWindowHandle -ne 0 -or (Get-Date) -gt $deadline)
+            if ($process.MainWindowHandle -eq 0) { throw 'UNAI did not open a native window' }
+            Start-Sleep -Seconds 5
+            if ($process.HasExited) { throw 'UNAI exited after opening its window' }
+          } finally {
+            if (!$process.HasExited) { Stop-Process -Id $process.Id }
+          }
+      - name: Package complete release directory
+        id: package
+        run: |
+          $match = [regex]::Match((Get-Content pubspec.yaml -Raw), '(?m)^version:\s*(\d+\.\d+\.\d+)\+(\d+)\s*$')
+          if (!$match.Success) { throw 'Expected semantic version and build number' }
+          $base = $match.Groups[1].Value
+          $build = $match.Groups[2].Value
+          $version = "$base-dev.$build"
+          $tag = "v$base-windows.dev.$build"
+          $name = "UNAI-$version-Windows-x86_64.zip"
+          New-Item -Type Directory -Force dist | Out-Null
+          Compress-Archive -Path 'build/windows/x64/runner/Release/*' -DestinationPath "dist/$name"
+          $hash = (Get-FileHash -Algorithm SHA256 "dist/$name").Hash.ToLowerInvariant()
+          "$hash  $name" | Set-Content -Encoding ascii "dist/$name.sha256"
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "name=$name" >> $env:GITHUB_OUTPUT
+          "sha256=$hash" >> $env:GITHUB_OUTPUT
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unai-windows-development
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+    outputs:
+      version: ${{ steps.package.outputs.version }}
+      tag: ${{ steps.package.outputs.tag }}
+      name: ${{ steps.package.outputs.name }}
+      sha256: ${{ steps.package.outputs.sha256 }}
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: unai-windows-development
+          path: dist
+      - name: Publish new immutable version for Core
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+          TAG: ${{ needs.build.outputs.tag }}
+          NAME: ${{ needs.build.outputs.name }}
+          SHA256: ${{ needs.build.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          (cd dist && sha256sum --check "$NAME.sha256")
+          gh release create "$TAG" "dist/$NAME" "dist/$NAME.sha256" --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --prerelease --latest=false --title "UNAI $VERSION (Windows x64)" \
+            --notes "Unsigned Windows x64 development release from unstable at $GITHUB_SHA. Flutter analysis, tests and native Windows window launch passed. SHA256: $SHA256."
