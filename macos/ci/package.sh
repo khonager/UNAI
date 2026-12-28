@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
-[[ "$(uname -m)" == arm64 && "$RUNNER_OS" == macOS ]]
+[[ "$(uname -m)" == x86_64 && "$RUNNER_OS" == macOS ]]
 export COPYFILE_DISABLE=1
 bundle="UNAI.app"
 id=de.khonager.unai.macos.dev
 products=build/macos/Build/Products/Release
 read -r version build < <(sed -nE 's/^version: ([0-9]+\.[0-9]+\.[0-9]+)\+([0-9]+)$/\1 \2/p' pubspec.yaml)
 test -n "$version" && test -n "$build"
-name="UNAI-$version-dev.$build-macOS-arm64.zip"
+name="UNAI-$version-dev.$build-macOS-universal.zip"
 tag="v$version-dev.$build-macos.$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT"
 mkdir -p build/mac-release
 dist="$PWD/build/mac-release"
@@ -22,12 +22,14 @@ test -x "$app/Contents/MacOS/UNAI"
 test -d "$app/Contents/Frameworks/App.framework/Resources/flutter_assets"
 test -d "$app/Contents/Frameworks/FlutterMacOS.framework"
 codesign --verify --deep --strict --all-architectures --verbose=2 "$app"
+codesign -dv "$app" 2>&1 | grep -F 'Signature=adhoc'
 codesign -d --entitlements :- "$app" > "$unpack/entitlements.plist"
 python3 macos/ci/check-package.py "$dist/$name" "$app" "$version" "$build"
 for file in "$app/Contents/MacOS/UNAI" \
     "$app/Contents/Frameworks/App.framework/App" \
     "$app/Contents/Frameworks/FlutterMacOS.framework/FlutterMacOS"; do
-  test "$(lipo -archs "$file")" = arm64
+  lipo "$file" -verify_arch x86_64 arm64
+  echo "$(basename "$file") architecture: $(lipo -archs "$file")"
 done
 xcrun swiftc macos/ci/verify-launch.swift -o "$unpack/verify-launch"
 open -n "$app"

@@ -15,16 +15,17 @@ permissions:
   contents: read
 concurrency:
   group: unai-macos-development
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build:
     if: github.repository == 'khonager/UNAI' && github.ref == 'refs/heads/unstable' && !github.event.repository.private
-    runs-on: macos-26
+    runs-on: macos-15-intel
     timeout-minutes: 40
     env:
       FLUTTER_SUPPRESS_ANALYTICS: 'true'
-      FLUTTER_MACOS_ARM64_ONLY: 'true'
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+      FLUTTER_MACOS_ARM64_ONLY: 'false'
     outputs:
       name: ${{ steps.package.outputs.name }}
       tag: ${{ steps.package.outputs.tag }}
@@ -36,15 +37,15 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Set up Flutter 3.50.1 on Apple silicon
+      - name: Set up Flutter 3.50.1 for Universal 2
         run: |
           set -euo pipefail
-          test "$(uname -m)" = arm64
+          test "$(uname -m)" = x86_64
           xcodebuild -version
           git clone --quiet --depth 1 --branch 3.50.1 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
           test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = ae9b586f34a8443573f82ef57c3bf914a908cbf7
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
-          "$RUNNER_TEMP/flutter/bin/flutter" config --enable-macos-desktop --enable-macos-arm64-only
+          "$RUNNER_TEMP/flutter/bin/flutter" config --enable-macos-desktop --no-enable-macos-arm64-only
           "$RUNNER_TEMP/flutter/bin/flutter" --version
       - name: Check locked dependencies and shared app
         run: |
@@ -87,7 +88,7 @@ jobs:
           SIZE: ${{ needs.build.outputs.size }}
         run: |
           set -euo pipefail
-          test "$NAME" = "UNAI-$VERSION-dev.$BUILD-macOS-arm64.zip"
+          test "$NAME" = "UNAI-$VERSION-dev.$BUILD-macOS-universal.zip"
           test "$TAG" = "v$VERSION-dev.$BUILD-macos.$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT"
           test "$(stat -c%s "dist/$NAME")" = "$SIZE"
           echo "$SHA256  dist/$NAME" | sha256sum -c -
@@ -96,8 +97,8 @@ jobs:
           test "$(gh api "repos/$repo/branches/unstable" --jq '.commit.sha')" = "$GITHUB_SHA"
           gh release create "$TAG" "dist/$NAME" "dist/$NAME.sha256" --repo "$repo" \
             --target "$GITHUB_SHA" --prerelease --latest=false \
-            --title "UNAI $VERSION-dev.$BUILD (macOS, Apple silicon)" \
-            --notes "Development build for Apple silicon on macOS 13 or newer. The app uses an ad hoc signature and has no Developer ID or notarization. macOS may block a downloaded copy. Leave Gatekeeper enabled. Verified the extracted app's signature, native window and first rendered frame. Native lesson persistence tests passed. Source $GITHUB_SHA. SHA-256 $SHA256."
+            --title "UNAI $VERSION-dev.$BUILD (macOS, Universal 2)" \
+            --notes "Universal 2 Development build for Apple silicon and Intel on macOS 13 or newer. The app uses an ad hoc signature and has no Developer ID or notarization. macOS may block a downloaded copy. Leave Gatekeeper enabled. Verified the extracted app's signature, native window and first rendered frame. Native launch and lesson tests ran on Intel. Both executable slices were verified. Source $GITHUB_SHA. SHA-256 $SHA256."
           gh api "repos/$repo/releases/tags/$TAG" > "$RUNNER_TEMP/release.json"
           jq -e --arg name "$NAME" --arg hash "$SHA256" --argjson size "$SIZE" '
             select(.prerelease == true and .draft == false) | .assets[] |

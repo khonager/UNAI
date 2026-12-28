@@ -81,7 +81,7 @@ For a Linux desktop build, use `flutter build linux`. For Windows, use `flutter 
 
 ## macOS Development
 
-Use an Apple silicon Mac with macOS 13 or newer. Run `flutter run -d macos` from source or see the [Mac packaging and verification guide](docs/MACOS.md). The Development ZIP uses an ad hoc signature without Apple notarization. Keep Gatekeeper enabled.
+Use an Intel or Apple silicon Mac with macOS 13 or newer. Run `flutter run -d macos` from source or see the [Mac packaging and verification guide](docs/MACOS.md). The Development ZIP uses an ad hoc signature without Apple notarization. Keep Gatekeeper enabled.
 
 ## Linux desktop
 
