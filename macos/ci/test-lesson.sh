@@ -15,11 +15,31 @@ text = pubspec.read_text()
 assert text.count("dev_dependencies:\n") == 1
 pubspec.write_text(text.replace("dev_dependencies:\n",
     "dev_dependencies:\n  integration_test:\n    sdk: flutter\n"))
+# Keep this ad hoc test binary's container separate from the distribution app.
+identity = Path("macos/Runner/Configs/AppInfo.xcconfig")
+base = "de.khonager.unai.macos.dev"
+assert identity.read_text().count(base) == 1
+identity.write_text(identity.read_text().replace(base, base + ".lessoncheck"))
 PY
 flutter pub get
-# Run a new process for the second visit. Check the real path_provider file
-# before opening the production home screen again.
-for resume in false true; do
-  flutter test --no-pub -d macos --dart-define="UNAI_RESUME=$resume" \
-    --reporter expanded integration_test/lesson_test.dart
-done
+flutter analyze --no-pub integration_test/lesson_test.dart
+# A new ad hoc signature on every test process can prompt for permission
+# to access the previous app container. Launch the same test build twice.
+flutter build macos --debug --no-pub --target=integration_test/lesson_test.dart
+python3 - <<'PY'
+import os
+from pathlib import Path
+import subprocess
+
+exe = Path("build/macos/Build/Products/Debug/UNAI.app/Contents/MacOS/UNAI")
+for phase in ("save", "resume"):
+    proc = subprocess.run([str(exe)], env={**os.environ, "UNAI_LESSON_PHASE": phase},
+                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                          timeout=360, text=True)
+    for line in proc.stdout.splitlines():
+        if "UNAI " in line or "TestFailure" in line or "Expected:" in line or "Actual:" in line or "Missing " in line:
+            print(line[:220], flush=True)
+    proc.check_returncode()
+    if f"UNAI native {phase} passed" not in proc.stdout:
+        raise SystemExit(f"Missing {phase} test confirmation")
+PY

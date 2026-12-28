@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,8 +9,19 @@ import 'package:path_provider/path_provider.dart';
 import 'package:unai/main.dart' as app;
 
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  const resume = bool.fromEnvironment('UNAI_RESUME');
+  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  final phase = Platform.environment['UNAI_LESSON_PHASE'];
+  if (phase != 'save' && phase != 'resume') {
+    throw StateError('Missing CI phase');
+  }
+  final resume = phase == 'resume';
+  var checked = false;
+  binding.allTestsPassed.future.then((passed) async {
+    final ok = passed && checked;
+    stdout.writeln('UNAI native $phase ${ok ? "passed" : "failed"}');
+    await stdout.flush();
+    exit(ok ? 0 : 1);
+  });
 
   testWidgets('native lesson ${resume ? "relaunch" : "save"}', (tester) async {
     expect(Platform.isMacOS, isTrue);
@@ -35,11 +47,22 @@ void main() {
     await tester.pump();
     Future<void> waitFor(String label) async {
       final match = find.text(label);
-      for (var i = 0; i < 150 && match.evaluate().isEmpty; i++) {
+      final deadline = DateTime.now().add(const Duration(seconds: 25));
+      while (match.evaluate().isEmpty && DateTime.now().isBefore(deadline)) {
+        if (find
+            .textContaining('Could not save progress')
+            .evaluate()
+            .isNotEmpty) {
+          fail('UNAI showed a local storage error while saving.');
+        }
         await tester.pump(const Duration(milliseconds: 100));
       }
       await tester.pumpAndSettle();
-      expect(match, findsWidgets);
+      if (match.evaluate().isEmpty) {
+        final saved = await file.exists();
+        final saving = find.text('Saving…').evaluate().isNotEmpty;
+        fail('Missing $label. Checkpoint present = $saved, saving = $saving');
+      }
     }
 
     Future<void> tap(String label) async {
@@ -66,8 +89,18 @@ void main() {
       await tap('Check answer');
       expect(find.textContaining('expected 0 and got 4'), findsOneWidget);
       expect(await file.exists(), isFalse);
-      await tester.enterText(find.byType(TextField), 'logs * 4');
-      await tap('Check answer');
+      debugPrint('UNAI rejected the incorrect answer without saving.');
+      final editor = find.byType(TextField);
+      await tester.ensureVisible(editor);
+      await tester.pumpAndSettle();
+      await tester.enterText(editor, 'logs * 4');
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(editor).controller!.text, 'logs * 4');
+      expect(find.textContaining('expected 0 and got 4'), findsNothing);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
       await waitFor('Expression passed');
       debugPrint(
         'UNAI rejected the incorrect answer and accepted the correction',
@@ -75,5 +108,6 @@ void main() {
     }
     expect(jsonDecode(await file.readAsString()), checkpoint);
     debugPrint('UNAI verified the on-disk lesson checkpoint without a draft');
+    checked = true;
   });
 }
