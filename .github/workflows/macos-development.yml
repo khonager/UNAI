@@ -20,7 +20,7 @@ concurrency:
 jobs:
   build:
     if: github.repository == 'khonager/UNAI' && github.ref == 'refs/heads/unstable' && !github.event.repository.private
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 40
     env:
       FLUTTER_SUPPRESS_ANALYTICS: 'true'
