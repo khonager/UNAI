@@ -53,11 +53,13 @@ jobs:
           flutter analyze --no-pub
           flutter test --no-pub -j 2 --reporter expanded
       - name: Build the sandboxed Development app
+        id: compile
         run: flutter build macos --no-pub --release --target=tool/macos_entry.dart
       - name: Validate and launch the extracted ZIP
         id: package
         run: bash macos/ci/package.sh
       - name: Practice, save and resume in two native app processes
+        if: "!cancelled() && steps.compile.outcome == 'success'"
         run: bash macos/ci/test-lesson.sh
       - uses: actions/upload-artifact@v4
         with:
