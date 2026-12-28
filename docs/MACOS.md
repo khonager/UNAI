@@ -21,7 +21,7 @@ The macOS Development workflow runs on relevant changes to `unstable`. Increase 
 - Analyze and run the Flutter tests against the lockfile.
 - Build a release and archive only the app, preserving internal framework links. Unpack and check the bundle identity, entitlements, Intel and Apple silicon slices and signature.
 - Open the extracted app through Launch Services, confirm its native window stays visible and check first-frame rendering on a second launch.
-- In a temporary source copy, add the SDK integration test dependency and give the test app its own sandbox identity. Launch the same debug test binary twice with the normal app entry on the native Mac. Submit an incorrect answer, correct it, check the saved checkpoint, then start a new process and resume the blank rebuild. Use only a fresh CI account. The test refuses to replace existing lesson progress.
+- In a temporary source copy, add the SDK integration test dependency and give the test app its own sandbox identity. Launch the same debug test binary twice with the normal app entry on the native Mac. Use Flutter’s simulated keyboard to submit an incorrect answer, correct it, check the saved checkpoint, then start a new process and resume the blank rebuild. The app’s ordinary file store and path provider run on the Mac. Use only a fresh CI account. The test refuses to replace existing lesson progress.
 - A separate job verifies the ZIP digest, publishes a GitHub Development prerelease and checks the asset metadata and tag commit.
 
 The native window, rendering and lesson checks run on an Intel Mac. CI verifies both slices but does not exercise Apple silicon hardware. Download quarantine, installation through Core and physical hardware interactions require separate verification.
