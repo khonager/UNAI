@@ -1,0 +1,107 @@
+name: UNAI macOS Development
+on:
+  push:
+    branches: [unstable]
+    paths:
+      - '.github/workflows/macos-development.yml'
+      - 'macos/**'
+      - 'tool/macos_entry.dart'
+      - 'lib/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: unai-macos-development
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository == 'khonager/UNAI' && github.ref == 'refs/heads/unstable' && !github.event.repository.private
+    runs-on: macos-15
+    timeout-minutes: 40
+    env:
+      FLUTTER_SUPPRESS_ANALYTICS: 'true'
+      FLUTTER_MACOS_ARM64_ONLY: 'true'
+    outputs:
+      name: ${{ steps.package.outputs.name }}
+      tag: ${{ steps.package.outputs.tag }}
+      version: ${{ steps.package.outputs.version }}
+      build: ${{ steps.package.outputs.build }}
+      sha256: ${{ steps.package.outputs.sha256 }}
+      size: ${{ steps.package.outputs.size }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Flutter 3.50.1 on Apple silicon
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          xcodebuild -version
+          git clone --quiet --depth 1 --branch 3.50.1 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = ae9b586f34a8443573f82ef57c3bf914a908cbf7
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/flutter/bin/flutter" config --enable-macos-desktop --enable-macos-arm64-only
+          "$RUNNER_TEMP/flutter/bin/flutter" --version
+      - name: Check locked dependencies and shared app
+        run: |
+          flutter pub get --enforce-lockfile
+          flutter analyze --no-pub
+          flutter test --no-pub -j 2 --reporter expanded
+      - name: Build the sandboxed Development app
+        run: flutter build macos --no-pub --release --target=tool/macos_entry.dart
+      - name: Validate and launch the extracted ZIP
+        id: package
+        run: bash macos/ci/package.sh
+      - name: Practice, save and resume in two native app processes
+        run: bash macos/ci/test-lesson.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unai-macos-development
+          path: build/mac-release/*
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: unai-macos-development
+          path: dist
+      - name: Publish the verified public Development prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: ${{ needs.build.outputs.name }}
+          TAG: ${{ needs.build.outputs.tag }}
+          VERSION: ${{ needs.build.outputs.version }}
+          BUILD: ${{ needs.build.outputs.build }}
+          SHA256: ${{ needs.build.outputs.sha256 }}
+          SIZE: ${{ needs.build.outputs.size }}
+        run: |
+          set -euo pipefail
+          test "$NAME" = "UNAI-$VERSION-dev.$BUILD-macOS-arm64.zip"
+          test "$TAG" = "v$VERSION-dev.$BUILD-macos.$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT"
+          test "$(stat -c%s "dist/$NAME")" = "$SIZE"
+          echo "$SHA256  dist/$NAME" | sha256sum -c -
+          (cd dist && sha256sum -c "$NAME.sha256")
+          repo="$GITHUB_REPOSITORY"
+          test "$(gh api "repos/$repo/branches/unstable" --jq '.commit.sha')" = "$GITHUB_SHA"
+          gh release create "$TAG" "dist/$NAME" "dist/$NAME.sha256" --repo "$repo" \
+            --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "UNAI $VERSION-dev.$BUILD (macOS, Apple silicon)" \
+            --notes "Development build for Apple silicon on macOS 13 or newer. The app uses an ad hoc signature and has no Developer ID or notarization. macOS may block a downloaded copy. Leave Gatekeeper enabled. Verified the extracted app's signature, native window and first rendered frame. Native lesson persistence tests passed. Source $GITHUB_SHA. SHA-256 $SHA256."
+          gh api "repos/$repo/releases/tags/$TAG" > "$RUNNER_TEMP/release.json"
+          jq -e --arg name "$NAME" --arg hash "$SHA256" --argjson size "$SIZE" '
+            select(.prerelease == true and .draft == false) | .assets[] |
+            select(.name == $name and .state == "uploaded" and .size == $size and .digest == ("sha256:" + $hash)) |
+            {id, name, size, digest, browser_download_url}' "$RUNNER_TEMP/release.json"
+          gh api "repos/$repo/git/ref/tags/$TAG" | jq -e --arg sha "$GITHUB_SHA" \
+            '.object | select(.type == "commit" and .sha == $sha)'

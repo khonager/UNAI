@@ -55,7 +55,7 @@ Under **Try your own project**, pick a local ZIP, open a desktop folder or revis
 
 Open **Projects → Voxel workshop** to follow the same ideas into source files offline. The project map suggests a reading order before opening an excerpt. Follow a link to see its exact import or export and the target file. The first calculation turns logs into planks. Predict the output, repair an off-by-one error, reproduce the rule with the source hidden, and add a new requirement. This older expression exercise checks six examples.
 
-To study your own project, choose **Open folder** on Linux or Windows, or **Import ZIP** on any supported platform. A ZIP of a private checkout works without provider sign-in. Local source is read on-device. The app saves selected excerpts and completed lessons in its application-support directory. Removing a saved course deletes that copy from the library.
+To study your own project, choose **Open folder** on Linux, Windows or macOS, or **Import ZIP** on any supported platform. A ZIP of a private checkout works without provider sign-in. Local source is read on-device. The app saves selected excerpts and completed lessons in its application-support directory. Removing a saved course deletes that copy from the library.
 
 To study public code, paste a project home URL from github.com, codeberg.org, or gitlab.com. GitLab subgroups are supported. The **Luanti** example uses the same public import as any other project. It needs a connection for the first import. Saved lessons, practice, and checks run offline. The prototype uses no model service, account, or paid API.
 
@@ -78,6 +78,10 @@ flutter run -d <device-id>
 ```
 
 For a Linux desktop build, use `flutter build linux`. For Windows, use `flutter build windows` on Windows. For local Android development, use `flutter run` or `flutter build apk --debug`. The signed Core build is described below. Use `flutter build ios` for iOS. iOS builds require macOS and Xcode. Android development releases use the permanent package ID `de.khonager.unai.dev`.
+
+## macOS Development
+
+Use an Apple silicon Mac with macOS 13 or newer. Run `flutter run -d macos` from source or see the [Mac packaging and verification guide](docs/MACOS.md). The Development ZIP uses an ad hoc signature without Apple notarization. Keep Gatekeeper enabled.
 
 ## Linux desktop
 

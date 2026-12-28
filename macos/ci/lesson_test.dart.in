@@ -1,0 +1,79 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:unai/main.dart' as app;
+
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  const resume = bool.fromEnvironment('UNAI_RESUME');
+
+  testWidgets('native lesson ${resume ? "relaunch" : "save"}', (tester) async {
+    expect(Platform.isMacOS, isTrue);
+    final directory = await getApplicationSupportDirectory();
+    final file = File('${directory.path}/dart-progress-v1.json');
+    // A fresh CI machine is required. Never seed or remove real user data.
+    const checkpoint = {
+      'version': 2,
+      'lessons': {'planks': 'practiced'},
+      'reviews': <String, dynamic>{},
+    };
+    if (resume) {
+      expect(jsonDecode(await file.readAsString()), checkpoint);
+    } else {
+      expect(
+        await file.exists(),
+        isFalse,
+        reason: 'Expected fresh app storage',
+      );
+    }
+
+    app.main();
+    await tester.pump();
+    Future<void> waitFor(String label) async {
+      final match = find.text(label);
+      for (var i = 0; i < 150 && match.evaluate().isEmpty; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await tester.pumpAndSettle();
+      expect(match, findsWidgets);
+    }
+
+    Future<void> tap(String label) async {
+      await waitFor(label);
+      final target = find.text(label).first;
+      await tester.ensureVisible(target);
+      await tester.pumpAndSettle();
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+
+    if (resume) {
+      await tap('Resume rebuild');
+      await waitFor('Rebuild from memory');
+      final input = tester.widget<TextField>(find.byType(TextField));
+      expect(input.controller!.text, isEmpty);
+      expect(find.text('Get a hint'), findsNothing);
+      debugPrint('UNAI restored the blank rebuild on native relaunch');
+    } else {
+      await tap('Start learning');
+      await tap('See worked example');
+      await tap('Try it');
+      await tester.enterText(find.byType(TextField), 'logs + 4');
+      await tap('Check answer');
+      expect(find.textContaining('expected 0 and got 4'), findsOneWidget);
+      expect(await file.exists(), isFalse);
+      await tester.enterText(find.byType(TextField), 'logs * 4');
+      await tap('Check answer');
+      await waitFor('Expression passed');
+      debugPrint(
+        'UNAI rejected the incorrect answer and accepted the correction',
+      );
+    }
+    expect(jsonDecode(await file.readAsString()), checkpoint);
+    debugPrint('UNAI verified the on-disk lesson checkpoint without a draft');
+  });
+}
