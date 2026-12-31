@@ -2,6 +2,14 @@
 
 UNAI is a Flutter prototype for people who have shipped an app with AI and want to maintain it themselves. Bring a project you already care about and start learning from its actual files. The long-term goal is to rebuild a working project unaided. This first version teaches short excerpts and small calculations.
 
+## Screenshots
+
+0.3.0 offline course development preview; not the original stable build.
+
+<img src="docs/screenshots/unai-030-dart-challenge.webp" alt="UNAI 0.3.0 preview: independent Dart coding challenge on a phone layout" width="360">
+
+*UNAI 0.3.0 preview: independent Dart coding challenge on a phone layout.*
+
 ## Try it
 
 Open **Voxel workshop** to learn offline. Its first lesson follows the rule that turns logs into planks. Predict the output, repair an off-by-one error, reproduce the rule with the source hidden, and add a new requirement. UNAI checks your expression against six examples. Equivalent expressions can pass.
